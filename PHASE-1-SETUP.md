@@ -1,6 +1,6 @@
 # Phase 1 — Project Setup
 
-> Run all commands with yarn. Never use npm or npx.
+> Run all commands with **yarn**. Do not use npm.
 > Complete this phase fully before moving to Phase 2.
 
 ---
@@ -17,53 +17,62 @@ yarn
 
 ```bash
 # Core
-yarn add zustand
-yarn add react-router-dom
-yarn add date-fns
+yarn add zustand react-router-dom date-fns
 
-# UI
-yarn add -D tailwindcss postcss autoprefixer
-yarn dlx tailwindcss init -p
+# Tailwind CSS v4 (Vite + PostCSS)
+yarn add -D tailwindcss @tailwindcss/postcss postcss
 
-# shadcn requires this
-yarn add class-variance-authority clsx tailwind-merge
-yarn add lucide-react
+# shadcn/ui peer utilities
+yarn add class-variance-authority clsx tailwind-merge lucide-react
+
+# Vite path alias (@/*)
+yarn add -D @types/node
 ```
 
-## Step 1.3 — Initialize shadcn/ui
+Create `postcss.config.js`:
 
-```bash
-yarn dlx shadcn@latest init
+```js
+export default {
+  plugins: {
+    '@tailwindcss/postcss': {},
+  },
+}
 ```
 
-When prompted:
-- Style: **Default**
-- Base color: **Slate**
-- CSS variables: **Yes**
+In `src/index.css` start with:
 
-Then install the components we need:
-
-```bash
-yarn dlx shadcn@latest add button
-yarn dlx shadcn@latest add dialog
-yarn dlx shadcn@latest add select
-yarn dlx shadcn@latest add input
-yarn dlx shadcn@latest add textarea
-yarn dlx shadcn@latest add badge
-yarn dlx shadcn@latest add separator
-yarn dlx shadcn@latest add sheet
-yarn dlx shadcn@latest add tooltip
-yarn dlx shadcn@latest add popover
-yarn dlx shadcn@latest add calendar
+```css
+@import 'tailwindcss';
 ```
 
-## Step 1.4 — Configure TypeScript paths
+> **Note:** Do **not** run `tailwindcss init -p` — that is the Tailwind v3 flow. v4 uses PostCSS plugin `@tailwindcss/postcss` and CSS `@import`, not `tailwind.config.js` by default.
 
-In `tsconfig.json` add:
+## Step 1.3 — Configure TypeScript paths (before shadcn)
+
+shadcn validates the `@/*` alias during `init`. Configure paths **before** running shadcn.
+
+In root `tsconfig.json`:
+
 ```json
 {
   "compilerOptions": {
-    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}
+```
+
+In `tsconfig.app.json` (same `paths` under `compilerOptions`):
+
+```json
+{
+  "compilerOptions": {
     "paths": {
       "@/*": ["./src/*"]
     }
@@ -71,7 +80,10 @@ In `tsconfig.json` add:
 }
 ```
 
+> Do **not** set `"ignoreDeprecations": "6.0"` — the IDE JSON schema (TypeScript 5.x) rejects it. `paths` works without deprecated `baseUrl` in TypeScript 6.
+
 In `vite.config.ts`:
+
 ```typescript
 import path from 'path'
 import { defineConfig } from 'vite'
@@ -87,11 +99,65 @@ export default defineConfig({
 })
 ```
 
-Also: `yarn add -D @types/node`
+## Step 1.4 — Initialize shadcn/ui
+
+### CLI: Yarn Classic vs Berry
+
+| Yarn version | How to run shadcn |
+|--------------|-------------------|
+| **Berry (2+)** | `yarn dlx shadcn@latest init` |
+| **Classic (1.x)** | `yarn add -D shadcn@latest` then `yarn shadcn init` |
+
+This project uses **Yarn Classic** — install the CLI as a dev dependency and invoke it via `yarn shadcn`.
+
+```bash
+yarn add -D shadcn@latest
+yarn shadcn init --defaults
+```
+
+Non-interactive defaults (`--defaults`) are fine for MVP. The CLI will:
+
+- Detect **Vite** + **Tailwind v4**
+- Create `components.json`
+- Create `src/lib/utils.ts` and first UI files
+- Update `src/index.css` with shadcn theme imports (`shadcn/tailwind.css`, CSS variables, etc.)
+- Install extra deps (`@base-ui/react`, `tw-animate-css`, `@fontsource-variable/geist`, …)
+
+To pick options manually instead of defaults:
+
+```bash
+yarn shadcn init
+```
+
+Typical choices today: style **base-nova**, base color **neutral**, CSS variables **yes**.
+
+### Add components
+
+```bash
+yarn shadcn add button dialog select input textarea badge separator sheet tooltip popover calendar -y
+```
+
+On Yarn Berry, replace `yarn shadcn` with `yarn dlx shadcn@latest` in every command above.
+
+### TooltipProvider
+
+The `tooltip` component requires a root provider. Wrap the app shell (e.g. in `Layout.tsx`):
+
+```tsx
+import { TooltipProvider } from '@/components/ui/tooltip'
+
+export function Layout() {
+  return (
+    <TooltipProvider>
+      {/* sidebar + <Outlet /> */}
+    </TooltipProvider>
+  )
+}
+```
 
 ## Step 1.5 — Create folder structure
 
-Create all empty folders (with `.gitkeep`):
+Create empty folders (optional `.gitkeep` so Git tracks them before files exist):
 
 ```
 src/components/board/
@@ -149,6 +215,7 @@ Create stub components for each view (just a `<div>` with the view name) so rout
 - Left sidebar (240px fixed width)
 - Main content area (flex-1, overflow-y-auto)
 - Use `<Outlet />` from react-router-dom for content
+- Wrap with `<TooltipProvider>` (see Step 1.4)
 
 `src/components/shared/Sidebar.tsx`:
 - App name "Compath" at top with a compass icon (lucide-react: `Compass`)
@@ -161,11 +228,12 @@ Create stub components for each view (just a `<div>` with the view name) so rout
 ## Step 1.10 — Verify
 
 ```bash
+yarn build   # no TypeScript errors
 yarn dev
 ```
 
 Expected result:
-- App loads at http://localhost:5173
+- App loads at http://localhost:5173 (or next free port)
 - Sidebar visible with three nav links
 - Navigating between routes works
 - No TypeScript errors
